@@ -37,19 +37,19 @@ hr{border:0;border-top:1px solid var(--line);margin:14px 0}
 
 <section class="page active" id="home">
 <div class="card">
-<div class="row"><div><div class="muted small">오늘 남은 섭취 열량</div><div class="big" id="remaining">1,650 <span class="unit">kcal</span></div></div><span class="pill">운동 소모량 반영</span></div>
+<div class="row"><div><div class="muted small">오늘 남은 섭취 열량</div><div class="big" id="remaining">1,800 <span class="unit">kcal</span></div></div><span class="pill">운동 소모량 반영</span></div>
 <div class="progress"><div class="bar" id="calBar"></div></div>
-<div class="row small muted"><span>섭취 <b id="eaten">0</b> kcal</span><span>운동 <b id="burned">0</b> kcal</span><span>목표 <b id="goal">1,650</b> kcal</span></div>
+<div class="row small muted"><span>섭취 <b id="eaten">0</b> kcal</span><span>운동 <b id="burned">0</b> kcal</span><span>목표 <b id="goal">1,800</b> kcal</span></div>
 <div class="notice">운동 소모 열량은 추정치예요. 운동했다고 식사를 반드시 더 해야 하거나 줄여야 하는 것은 아니며, 주간 체중 추세와 컨디션도 함께 확인하세요.</div>
 </div>
 <div class="grid2">
-<div class="stat"><div class="label">단백질</div><div class="num"><span id="pNow">0</span><span class="unit"> / <span id="pGoal">120</span> g</span></div><div class="progress"><div class="bar" id="pBar"></div></div></div>
-<div class="stat"><div class="label">탄수화물</div><div class="num"><span id="cNow">0</span><span class="unit"> / <span id="cGoal">180</span> g</span></div><div class="progress"><div class="bar" id="cBar"></div></div></div>
-<div class="stat"><div class="label">지방</div><div class="num"><span id="fNow">0</span><span class="unit"> / <span id="fGoal">55</span> g</span></div><div class="progress"><div class="bar" id="fBar"></div></div></div>
+<div class="stat"><div class="label">단백질</div><div class="num"><span id="pNow">0</span><span class="unit"> / <span id="pGoal">141</span> g</span></div><div class="progress"><div class="bar" id="pBar"></div></div></div>
+<div class="stat"><div class="label">탄수화물</div><div class="num"><span id="cNow">0</span><span class="unit"> / <span id="cGoal">183</span> g</span></div><div class="progress"><div class="bar" id="cBar"></div></div></div>
+<div class="stat"><div class="label">지방</div><div class="num"><span id="fNow">0</span><span class="unit"> / <span id="fGoal">56</span> g</span></div><div class="progress"><div class="bar" id="fBar"></div></div></div>
 <div class="stat"><div class="label">당류</div><div class="num"><span id="sNow">0</span><span class="unit"> / <span id="sGoal">50</span> g</span><div class="progress"><div class="bar" id="sBar"></div></div></div></div>
 </div>
 <div class="card">
-<div class="row"><div class="section-title">수분 섭취</div><span class="muted small"><b id="waterNow">0</b> / <span id="waterGoal">2.3</span> L</span></div>
+<div class="row"><div class="section-title">수분 섭취</div><span class="muted small"><b id="waterNow">0</b> / <span id="waterGoal">2.6</span> L</span></div>
 <div class="progress"><div class="bar" id="waterBar"></div></div>
 <div class="actions"><button class="btn secondary" onclick="addWater(250)">+ 250ml</button><button class="btn secondary" onclick="addWater(500)">+ 500ml</button><button class="btn ghost" onclick="addWater(-250)">취소</button></div>
 </div>
@@ -113,7 +113,7 @@ hr{border:0;border-top:1px solid var(--line);margin:14px 0}
 <div class="field"><label>현재 체중 (kg)</label><input id="weight" type="number" min="30" max="250" step="0.1"></div>
 </div>
 <div class="field"><label>평소 활동량 (운동 제외)</label><select id="activity"><option value="1.2">거의 앉아서 생활</option><option value="1.375">가벼운 활동</option><option value="1.55">보통 활동</option><option value="1.725">활동량 많음</option></select></div>
-<div class="field"><label>목표</label><select id="goalType"><option value="lose">체지방 감량</option><option value="maintain">체중 유지</option><option value="gain">근육·체중 증가</option></select></div>
+<div class="field"><label>목표</label><select id="goalType"><option value="recomp">체지방 감량 + 근육 유지·증가</option><option value="lose">체지방 감량</option><option value="maintain">체중 유지</option><option value="gain">근육·체중 증가</option></select></div>
 <button class="btn full" onclick="saveProfile()">정보 저장 및 목표 재계산</button>
 </div>
 <div class="card">
@@ -137,18 +137,21 @@ hr{border:0;border-top:1px solid var(--line);margin:14px 0}
 <script>
 const $=id=>document.getElementById(id);
 const today=()=>new Date().toLocaleDateString('sv-SE');
-const defaultState={profile:{gender:'male',age:31,height:171,weight:74,activity:1.2,goalType:'lose'},logs:{},weights:[]};
+const defaultState={profile:{gender:'male',age:31,height:171,weight:74,activity:1.2,goalType:'recomp'},logs:{},weights:[]};
 let state=load(),pendingEstimate=[];
+// 기존 사용자의 목표만 새 체형 목표로 전환하고, 활동계수는 앉아서 생활 기준으로 유지합니다.
+state.profile.activity=1.2;
+if(state.profile.goalType==='lose')state.profile.goalType='recomp';
 function load(){try{return {...defaultState,...JSON.parse(localStorage.getItem('bodyBalance')||'{}')}}catch(e){return structuredClone(defaultState)}}
 function persist(){localStorage.setItem('bodyBalance',JSON.stringify(state));render()}
 function day(){if(!state.logs[today()])state.logs[today()]={foods:[],exercises:[],water:0};return state.logs[today()]}
 function profileTargets(){
  const p=state.profile, bmr=10*p.weight+6.25*p.height-5*p.age+(p.gender==='male'?5:-161), tdee=bmr*Number(p.activity);
- let cal=tdee*(p.goalType==='lose'?.84:p.goalType==='gain'?1.08:1);
+ let cal=tdee*(p.goalType==='lose'?.84:p.goalType==='gain'?1.08:p.goalType==='recomp'?.93:1);
  cal=Math.max(p.gender==='male'?1500:1200,Math.round(cal/50)*50);
- const protein=Math.round(p.weight*(p.goalType==='gain'?1.8:1.6));
+ const protein=Math.round(p.weight*(p.goalType==='gain'?2:p.goalType==='recomp'?1.9:1.6));
  const fat=Math.round(cal*.28/9), carbs=Math.round((cal-protein*4-fat*9)/4);
- return {bmr:Math.round(bmr),tdee:Math.round(tdee),cal,protein,carbs,fat,sugar:50,water:Math.round(p.weight*32)/1000};
+ return {bmr:Math.round(bmr),tdee:Math.round(tdee),cal,protein,carbs,fat,sugar:50,water:Math.round(p.weight*35)/1000};
 }
 function sumFood(){return day().foods.reduce((a,f)=>{['kcal','protein','carb','fat','sugar'].forEach(k=>a[k]+=Number(f[k])||0);return a},{kcal:0,protein:0,carb:0,fat:0,sugar:0})}
 function sumBurn(){return day().exercises.reduce((a,x)=>a+(x.burn||0),0)}
