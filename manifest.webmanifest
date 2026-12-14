@@ -1,1 +1,17 @@
-{"name":"BODY BALANCE 체형관리","short_name":"BODY BALANCE","start_url":"./","display":"standalone","background_color":"#0b1220","theme_color":"#101827","lang":"ko"}
+{
+  "id": "./",
+  "name": "BODY BALANCE",
+  "short_name": "BODY BALANCE",
+  "description": "식단, 운동, 체중을 기록하는 나만의 건강 관리 앱",
+  "lang": "ko-KR",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0d1410",
+  "theme_color": "#101713",
+  "icons": [
+    { "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}
