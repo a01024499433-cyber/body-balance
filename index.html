@@ -74,6 +74,22 @@ hr{border:0;border-top:1px solid var(--line);margin:14px 0}
 <button class="btn full" onclick="estimateFood()">음식 분석하기</button>
 <div class="notice">대표 음식 데이터와 분량 기준으로 계산하는 참고용 추정치입니다. 조리법·재료·실제 양에 따라 차이가 날 수 있어요. 분석 결과를 확인하고 필요하면 수정한 뒤 저장하세요.</div>
 </div>
+<div class="card" id="customFoodManager">
+<div class="row"><div class="section-title">내 음식 등록</div><span class="pill">나만의 음식 사전</span></div>
+<div class="notice">자주 먹는 음식을 한 번 등록해 두면 다음부터 음식 자동 분석에서 이름으로 찾을 수 있어요. 영양정보는 입력한 기준량에 해당하는 값으로 저장됩니다.</div>
+<div class="field"><label for="customFoodName">음식 이름</label><input id="customFoodName" placeholder="예: 갈치조림"></div>
+<div class="grid2">
+<div class="field"><label for="customFoodUnit">기준 단위</label><select id="customFoodUnit"><option value="인분">인분</option><option value="그릇">그릇</option><option value="접시">접시</option><option value="조각">조각</option><option value="개">개</option><option value="팩">팩</option><option value="줄">줄</option><option value="컵">컵</option><option value="g">g</option></select></div>
+<div class="field"><label for="customFoodBase">기준량</label><input id="customFoodBase" type="number" min="0.1" step="0.1" value="1"></div>
+<div class="field"><label for="customFoodKcal">열량 (kcal)</label><input id="customFoodKcal" type="number" min="0" step="1" placeholder="예: 250"></div>
+<div class="field"><label for="customFoodProtein">단백질 (g)</label><input id="customFoodProtein" type="number" min="0" step="0.1" placeholder="예: 25"></div>
+<div class="field"><label for="customFoodCarb">탄수화물 (g)</label><input id="customFoodCarb" type="number" min="0" step="0.1" placeholder="예: 12"></div>
+<div class="field"><label for="customFoodFat">지방 (g)</label><input id="customFoodFat" type="number" min="0" step="0.1" placeholder="예: 11"></div>
+<div class="field"><label for="customFoodSugar">당류 (g)</label><input id="customFoodSugar" type="number" min="0" step="0.1" placeholder="예: 5"></div>
+</div>
+<button class="btn full" onclick="addCustomFood()">내 음식 목록에 저장</button>
+<div id="customFoodList" class="small muted" style="margin-top:12px">아직 직접 등록한 음식이 없어요.</div>
+</div>
 <div class="card" id="estimateCard" style="display:none">
 <div class="row"><div class="section-title">분석 결과 확인</div><span class="pill">저장 전 검토</span></div>
 <div id="estimateList"></div>
@@ -143,12 +159,12 @@ hr{border:0;border-top:1px solid var(--line);margin:14px 0}
 <script>
 const $=id=>document.getElementById(id);
 const today=()=>new Date().toLocaleDateString('sv-SE');
-const defaultState={profile:{gender:'male',age:31,height:171,weight:74,activity:1.2,goalType:'recomp'},logs:{},weights:[]};
+const defaultState={profile:{gender:'male',age:31,height:171,weight:74,activity:1.2,goalType:'recomp'},logs:{},weights:[],customFoods:[]};
 let state=load(),pendingEstimate=[];
 // 기존 사용자의 목표만 새 체형 목표로 전환하고, 활동계수는 앉아서 생활 기준으로 유지합니다.
 state.profile.activity=1.2;
 if(state.profile.goalType==='lose')state.profile.goalType='recomp';
-function load(){try{return {...defaultState,...JSON.parse(localStorage.getItem('bodyBalance')||'{}')}}catch(e){return structuredClone(defaultState)}}
+function load(){try{const saved=JSON.parse(localStorage.getItem('bodyBalance')||'{}');return {...defaultState,...saved,customFoods:Array.isArray(saved.customFoods)?saved.customFoods:[]}}catch(e){return structuredClone(defaultState)}}
 function persist(){localStorage.setItem('bodyBalance',JSON.stringify(state));render()}
 function day(){if(!state.logs[today()])state.logs[today()]={foods:[],exercises:[],water:0};return state.logs[today()]}
 function profileTargets(){
@@ -176,7 +192,7 @@ function render(){
  const p=state.profile;['gender','age','height','weight','activity','goalType'].forEach(k=>$(k).value=p[k]);$('bmr').textContent=t.bmr.toLocaleString();$('tdee').textContent=t.tdee.toLocaleString();
  const last=state.weights.slice().sort((a,b)=>b.date.localeCompare(a.date))[0];$('latestWeight').textContent=(last?.kg??p.weight).toFixed(1);$('weightDate').textContent=last?.date||'프로필 기준';
  $('weightLogs').innerHTML=state.weights.slice().sort((a,b)=>b.date.localeCompare(a.date)).slice(0,8).map((w,i)=>`<div class="row small muted" style="padding:7px 0"><span>${w.date}</span><b>${w.kg.toFixed(1)} kg</b><button class="btn ghost" onclick="deleteWeight('${w.date}')">삭제</button></div>`).join('');
- drawChart();
+ drawChart();renderCustomFoodList();
 }
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function showPage(id){document.querySelectorAll('.page').forEach(x=>x.classList.toggle('active',x.id===id));document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.dataset.page===id))}
@@ -186,6 +202,23 @@ function saveProfile(){let p={gender:$('gender').value,age:+$('age').value,heigh
 function addWeight(){let kg=+$('newWeight').value,date=$('weightDateInput').value||today();if(kg<30||kg>250){alert('체중을 확인해 주세요.');return}state.weights=state.weights.filter(x=>x.date!==date);state.weights.push({kg,date});state.profile.weight=kg;$('newWeight').value='';persist()}
 function deleteWeight(date){state.weights=state.weights.filter(x=>x.date!==date);persist()}
 function drawChart(){let c=$('weightChart'),ctx=c.getContext('2d');ctx.clearRect(0,0,c.width,c.height);let arr=state.weights.slice().sort((a,b)=>a.date.localeCompare(b.date)).slice(-10);if(arr.length<2){ctx.fillStyle='#91a497';ctx.font='14px sans-serif';ctx.fillText('체중 기록을 2회 이상 추가하면 추이를 볼 수 있어요.',12,75);return}let vals=arr.map(x=>x.kg),lo=Math.min(...vals)-.5,hi=Math.max(...vals)+.5;ctx.strokeStyle='#a8e6a1';ctx.lineWidth=3;ctx.beginPath();arr.forEach((x,i)=>{let px=25+i*(c.width-50)/(arr.length-1),py=125-(x.kg-lo)/(hi-lo)*95;i?ctx.lineTo(px,py):ctx.moveTo(px,py)});ctx.stroke();arr.forEach((x,i)=>{let px=25+i*(c.width-50)/(arr.length-1),py=125-(x.kg-lo)/(hi-lo)*95;ctx.fillStyle='#d4f5a5';ctx.beginPath();ctx.arc(px,py,4,0,Math.PI*2);ctx.fill()})}
+function addCustomFood(){
+ const name=$('customFoodName').value.trim(),unit=$('customFoodUnit').value,base=Number($('customFoodBase').value);
+ const required=['customFoodKcal','customFoodProtein','customFoodCarb','customFoodFat'];
+ if(!name){alert('음식 이름을 입력해 주세요.');return}
+ if(!(base>0)||required.some(id=>$(id).value==='')){alert('기준량과 열량, 단백질, 탄수화물, 지방을 입력해 주세요.');return}
+ const item={keys:[name],name,unit,base,kcal:Math.max(0,Number($('customFoodKcal').value)||0),protein:Math.max(0,Number($('customFoodProtein').value)||0),carb:Math.max(0,Number($('customFoodCarb').value)||0),fat:Math.max(0,Number($('customFoodFat').value)||0),sugar:Math.max(0,Number($('customFoodSugar').value)||0),custom:true};
+ const index=state.customFoods.findIndex(x=>x.name.toLowerCase()===name.toLowerCase());
+ if(index>=0){if(!confirm('같은 이름의 음식이 이미 있어요. 새 영양정보로 바꿀까요?'))return;state.customFoods[index]=item}else state.customFoods.push(item);
+ ['customFoodName','customFoodKcal','customFoodProtein','customFoodCarb','customFoodFat','customFoodSugar'].forEach(id=>$(id).value='');$('customFoodBase').value='1';
+ persist();alert('내 음식 목록에 저장했어요. 이제 음식 자동 분석에서 사용할 수 있어요.');
+}
+function deleteCustomFood(i){if(!confirm('이 음식을 내 음식 목록에서 삭제할까요?'))return;state.customFoods.splice(i,1);persist()}
+function renderCustomFoodList(){
+ const el=$('customFoodList');if(!el)return;
+ if(!state.customFoods.length){el.textContent='아직 직접 등록한 음식이 없어요.';return}
+ el.innerHTML='<hr><b>내가 등록한 음식</b>'+state.customFoods.map((x,i)=>`<div class="row" style="padding:8px 0;border-bottom:1px solid var(--line)"><span>${esc(x.name)} · ${x.base}${esc(x.unit)} · ${Math.round(x.kcal)} kcal</span><button class="btn ghost" onclick="deleteCustomFood(${i})">삭제</button></div>`).join('');
+}
 const foods=[
  {keys:['밥','쌀밥','공기밥'],name:'흰쌀밥',unit:'공기',base:1,kcal:300,protein:5.5,carb:66,fat:.5,sugar:0},
  {keys:['돼지고기 김치찌개','김치찌개'],name:'돼지고기 김치찌개',unit:'그릇',base:1,kcal:300,protein:20,carb:12,fat:18,sugar:4},
@@ -213,11 +246,11 @@ const foods=[
  {keys:['돈까스'],name:'돈까스',unit:'인분',base:1,kcal:650,protein:28,carb:55,fat:35,sugar:8},
  {keys:['김치'],name:'김치',unit:'접시',base:1,kcal:25,protein:1.5,carb:5,fat:.3,sugar:2}
 ];
-function parseAmount(s,unit,base){let m=s.match(/(\d+(?:\.\d+)?)\s*(공기|그릇|조각|개|팩|인분|줄|봉지|컵|모|접시|장|숟가락|스푼)?/);if(m){let n=+m[1],u=m[2];if(u==='장'&&unit==='조각')return n/3;if(u==='숟가락'||u==='스푼')return n/15;if(u&&u!==unit){if((u==='그릇'&&unit==='공기')||(u==='공기'&&unit==='그릇'))return n}return n}if(/반|½/.test(s))return .5;if(/두|둘/.test(s))return 2;if(/세|셋/.test(s))return 3;if(/한|하나/.test(s))return 1;return base}
+function parseAmount(s,unit,base){let m=s.match(/(\d+(?:\.\d+)?)\s*(공기|그릇|조각|개|팩|인분|줄|봉지|컵|모|접시|장|g|숟가락|스푼)?/);if(m){let n=+m[1],u=m[2];if(u==='장'&&unit==='조각')return n/3;if(u==='숟가락'||u==='스푼')return n/15;if(u&&u!==unit){if((u==='그릇'&&unit==='공기')||(u==='공기'&&unit==='그릇'))return n}return n}if(/반|½/.test(s))return .5;if(/두|둘/.test(s))return 2;if(/세|셋/.test(s))return 3;if(/한|하나/.test(s))return 1;return base}
 function estimateFood(){
  const raw=$('foodText').value.trim();if(!raw){alert('음식과 양을 입력해 주세요.');return}
  let chunks=raw.split(/[,，\n+및]+/).map(x=>x.trim()).filter(Boolean),results=[];
- chunks.forEach(chunk=>{let found=foods.filter(f=>f.keys.some(k=>chunk.includes(k))).sort((a,b)=>Math.max(...b.keys.map(k=>chunk.indexOf(k))) - Math.max(...a.keys.map(k=>chunk.indexOf(k))))[0];if(!found)return;
+ chunks.forEach(chunk=>{let found=[...foods,...state.customFoods].filter(f=>f.keys.some(k=>chunk.includes(k))).sort((a,b)=>Math.max(...b.keys.map(k=>chunk.indexOf(k))) - Math.max(...a.keys.map(k=>chunk.indexOf(k))))[0];if(!found)return;
  let qty=parseAmount(chunk,found.unit,found.base),factor=qty/found.base;
  results.push({name:found.name+' '+qty+found.unit,meal:'식사',kcal:Math.round(found.kcal*factor),protein:+(found.protein*factor).toFixed(1),carb:+(found.carb*factor).toFixed(1),fat:+(found.fat*factor).toFixed(1),sugar:+(found.sugar*factor).toFixed(1)});
  });
